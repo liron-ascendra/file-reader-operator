@@ -1,0 +1,81 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.18.0
+  name: filereaders.file.example.com
+spec:
+  group: file.example.com
+  names:
+    kind: FileReader
+    listKind: FileReaderList
+    plural: filereaders
+    singular: filereader
+  scope: Namespaced
+  versions:
+  - name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: FileReader is the Schema for the filereaders API.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: FileReaderSpec defines the desired state of FileReader.
+            properties:
+              fileName:
+                description: 'Required field: must be provided by the user'
+                type: string
+              storagePath:
+                default: /mnt/data
+                description: Optional field with a default value
+                type: string
+              storageSize:
+                default: 1Gi
+                description: Optional field with a default value
+                type: string
+            required:
+            - fileName
+            type: object
+          status:
+            description: FileReaderStatus defines the observed state of FileReader.
+            properties:
+              content:
+                description: Content of the file
+                type: string
+              error:
+                description: Error message if reading failed
+                type: string
+              lastReadTime:
+                description: Timestamp of last successful read
+                format: date-time
+                type: string
+              phase:
+                description: Current phase of the resource
+                enum:
+                - Processing
+                - Ready
+                - Failed
+                type: string
+            type: object
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}

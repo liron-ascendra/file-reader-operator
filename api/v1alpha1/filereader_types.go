@@ -28,14 +28,36 @@ type FileReaderSpec struct {
 	// INSERT ADDITIONAL SPEC FIELDS - desired state of cluster
 	// Important: Run "make" to regenerate code after modifying this file
 
-	// Foo is an example field of FileReader. Edit filereader_types.go to remove/update
-	Foo string `json:"foo,omitempty"`
+	// Required field: must be provided by the user
+	// +kubebuilder:validation:Required
+	FileName string `json:"fileName"`
+
+	// Optional field with a default value
+	// +kubebuilder:default="/mnt/data"
+	StoragePath string `json:"storagePath,omitempty"`
+
+	// Optional field with a default value
+	// +kubebuilder:default="1Gi"
+	StorageSize string `json:"storageSize,omitempty"`
 }
 
 // FileReaderStatus defines the observed state of FileReader.
 type FileReaderStatus struct {
 	// INSERT ADDITIONAL STATUS FIELD - define observed state of cluster
 	// Important: Run "make" to regenerate code after modifying this file
+
+	// Content of the file
+	Content string `json:"content,omitempty"`
+
+	// Timestamp of last successful read
+	LastReadTime metav1.Time `json:"lastReadTime,omitempty"`
+
+	// Error message if reading failed
+	Error string `json:"error,omitempty"`
+
+	// Current phase of the resource
+	// +kubebuilder:validation:Enum=Processing;Ready;Failed
+	Phase string `json:"phase,omitempty"`
 }
 
 // +kubebuilder:object:root=true
