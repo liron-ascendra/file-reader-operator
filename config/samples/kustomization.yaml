@@ -1,0 +1,4 @@
+## Append samples of your project ##
+resources:
+- file_v1alpha1_filereader.yaml
+# +kubebuilder:scaffold:manifestskustomizesamples
