@@ -1,0 +1,8 @@
+apiVersion: file.example.com/v1alpha1
+kind: FileReader
+metadata:
+  name: test-filereader
+spec:
+  fileName: test-file.txt
+  storagePath: /mnt/data
+  storageSize: 5Gi

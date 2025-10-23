@@ -1,0 +1,163 @@
+Deploy Img:
+
+
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ make deploy IMG=$IMG
+/home/lironh/work/filereader-operator/bin/controller-gen rbac:roleName=manager-role crd webhook paths="./..." output:crd:artifacts:config=config/crd/bases
+cd config/manager && /home/lironh/work/filereader-operator/bin/kustomize edit set image controller=10.100.102.10:5000/filereader-operator:v0.1.0
+/home/lironh/work/filereader-operator/bin/kustomize build config/default | kubectl apply -f -
+namespace/filereader-operator-system created
+customresourcedefinition.apiextensions.k8s.io/filereaders.file.example.com created
+serviceaccount/filereader-operator-controller-manager created
+role.rbac.authorization.k8s.io/filereader-operator-leader-election-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-filereader-admin-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-filereader-editor-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-filereader-viewer-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-manager-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-metrics-auth-role created
+clusterrole.rbac.authorization.k8s.io/filereader-operator-metrics-reader created
+rolebinding.rbac.authorization.k8s.io/filereader-operator-leader-election-rolebinding created
+clusterrolebinding.rbac.authorization.k8s.io/filereader-operator-manager-rolebinding created
+clusterrolebinding.rbac.authorization.k8s.io/filereader-operator-metrics-auth-rolebinding created
+service/filereader-operator-controller-manager-metrics-service created
+deployment.apps/filereader-operator-controller-manager created
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl get filereader,pods,pvc,pv -n filereader-operator-system
+NAME                                                          READY   STATUS    RESTARTS   AGE
+pod/filereader-operator-controller-manager-7bdbcc678c-6drc5   0/1     Running   0          5s
+
+Apply PV:
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl apply -f config/cr/test-filereader-pv.yaml -n filereader-operator-system
+persistentvolume/local-pv created
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl get filereader,pods,pvc,pv -n filereader-operator-system
+NAME                                                          READY   STATUS    RESTARTS   AGE
+pod/filereader-operator-controller-manager-7bdbcc678c-6drc5   1/1     Running   0          16s
+
+NAME                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS      CLAIM   STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/local-pv   5Gi        RWO            Retain           Available                          <unset>                          2s
+
+Apply file-reader cr:
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl apply -f config/cr/test-filereader-cr.yaml -n filereader-operator-system
+filereader.file.example.com/test-filereader created
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl get filereader,pods,pvc,pv -n filereader-operator-system
+NAME                                          AGE
+filereader.file.example.com/test-filereader   3s
+
+NAME                                                          READY   STATUS              RESTARTS   AGE
+pod/filereader-operator-controller-manager-7bdbcc678c-6drc5   1/1     Running             0          33s
+pod/test-filereader-pod                                       0/1     ContainerCreating   0          2s
+
+NAME                                        STATUS   VOLUME     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/test-filereader-pvc   Bound    local-pv   5Gi        RWO                           <unset>                 2s
+
+NAME                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                            STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/local-pv   5Gi        RWO            Retain           Bound    filereader-operator-system/test-filereader-pvc                  <unset>                          19s
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl get filereader,pods,pvc,pv -n filereader-operator-system
+NAME                                          AGE
+filereader.file.example.com/test-filereader   7s
+
+NAME                                                          READY   STATUS      RESTARTS   AGE
+pod/filereader-operator-controller-manager-7bdbcc678c-6drc5   1/1     Running     0          37s
+pod/test-filereader-pod                                       0/1     Completed   0          6s
+
+NAME                                        STATUS   VOLUME     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/test-filereader-pvc   Bound    local-pv   5Gi        RWO                           <unset>                 6s
+
+NAME                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS   CLAIM                                            STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/local-pv   5Gi        RWO            Retain           Bound    filereader-operator-system/test-filereader-pvc                  <unset>                          23s
+
+
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl logs -n filereader-operator-system  -l control-plane=controller-manager --tail 500
+2025-10-23T06:30:18Z    INFO    setup   starting manager
+2025-10-23T06:30:18Z    INFO    controller-runtime.metrics      Starting metrics server
+2025-10-23T06:30:18Z    INFO    setup   disabling http/2
+2025-10-23T06:30:18Z    INFO    starting server {"name": "health probe", "addr": "[::]:8081"}
+I1023 06:30:18.272253       1 leaderelection.go:257] attempting to acquire leader lease filereader-operator-system/6276dcfc.example.com...
+I1023 06:30:18.282865       1 leaderelection.go:271] successfully acquired lease filereader-operator-system/6276dcfc.example.com
+2025-10-23T06:30:18Z    DEBUG   events  filereader-operator-controller-manager-7bdbcc678c-6drc5_32386b65-cf8b-4922-999b-0ea77e004b59 became leader      {"type": "Normal", "object": {"kind":"Lease","namespace":"filereader-operator-system","name":"6276dcfc.example.com","uid":"a7d94dab-937a-4400-880b-c0abda97470b","apiVersion":"coordination.k8s.io/v1","resourceVersion":"344041"}, "reason": "LeaderElection"}
+2025-10-23T06:30:18Z    INFO    Starting EventSource    {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "source": "kind source: *v1alpha1.FileReader"}
+2025-10-23T06:30:18Z    INFO    Starting Controller     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader"}
+2025-10-23T06:30:18Z    INFO    Starting workers        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "worker count": 1}
+2025-10-23T06:30:19Z    INFO    controller-runtime.metrics      Serving metrics server  {"bindAddress": ":8443", "secure": true}
+2025-10-23T06:30:47Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "8856e5ca-30ad-45d6-9486-60354393d33f", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:47Z    INFO    metadata.finalizers: "filereader.cleanup.finalizers.example.com": prefer a domain-qualified finalizer name to avoid accidental conflicts with other finalizer writers  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "8856e5ca-30ad-45d6-9486-60354393d33f"}
+2025-10-23T06:30:47Z    INFO    Finalizer added {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "8856e5ca-30ad-45d6-9486-60354393d33f", "FileReader": "test-filereader"}
+2025-10-23T06:30:47Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:48Z    INFO    Creating new PVC        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated PVC     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:48Z    INFO    Got Pod's status        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "f694f26e-f425-4f09-8525-39907d23104a", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Status": "Pending"}
+2025-10-23T06:30:48Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:48Z    INFO    No resize needed or shrinking not allowed       {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated PVC     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:48Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:48Z    INFO    Got Pod's status        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "c256e779-b2c3-41cf-bb42-f90dcad32f0c", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Status": "Pending"}
+2025-10-23T06:30:53Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:53Z    INFO    No resize needed or shrinking not allowed       {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:53Z    INFO    Successfully created or updated PVC     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:53Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:53Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:53Z    INFO    Got Pod's status        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "3a09748d-7966-4b84-ba1c-9e0f160a0b76", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Status": "Pending"}
+2025-10-23T06:30:58Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:58Z    INFO    No resize needed or shrinking not allowed       {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated PVC     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:58Z    INFO    Got Pod's status        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Status": "Succeeded"}
+2025-10-23T06:30:58Z    INFO    Got Pod's logs  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Logs": "<Worker1> Hello from Kubernetes Operator!\n"}
+2025-10-23T06:30:58Z    INFO    Reconciliation complete {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "845541db-5829-4801-a5b4-0f9ac6ddba29", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:58Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:30:58Z    INFO    No resize needed or shrinking not allowed       {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated PVC     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "PVC": "test-filereader-pvc"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:58Z    INFO    Successfully created or updated Pod     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "Pod": "test-filereader-pod"}
+2025-10-23T06:30:58Z    INFO    Got Pod's status        {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Status": "Succeeded"}
+2025-10-23T06:30:58Z    INFO    Got Pod's logs  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "Pod": "test-filereader-pod", "Logs": "<Worker1> Hello from Kubernetes Operator!\n"}
+2025-10-23T06:30:58Z    INFO    Reconciliation complete {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "18657e05-f0a2-4524-8900-0f2a2418e6e0", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+
+Summary of Triggers
+Time
+Trigger Type
+Description
+06:30:47
+Resource creation
+New FileReader detected
+06:30:47
+Finalizer added
+Causes requeue
+06:30:48
+Pod/PVC creation
+Normal reconciliation
+06:30:48–53
+Pod status polling
+Requeue until Pod completes
+06:30:58
+Pod succeeded
+Logs fetched, status updated
+06:30:58
+Status update reconciliation
+Triggered by status change
+
+
+
+Delete File-reader:
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl delete filereader test-filereader -n filereader-operator-system
+filereader.file.example.com "test-filereader" deleted
+
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl get filereader,pods,pvc,pv -n filereader-operator-system
+NAME                                                          READY   STATUS    RESTARTS   AGE
+pod/filereader-operator-controller-manager-7bdbcc678c-6drc5   1/1     Running   0          7m24s
+
+NAME                        CAPACITY   ACCESS MODES   RECLAIM POLICY   STATUS     CLAIM                                            STORAGECLASS   VOLUMEATTRIBUTESCLASS   REASON   AGE
+persistentvolume/local-pv   5Gi        RWO            Retain           Released   filereader-operator-system/test-filereader-pvc                  <unset>                          7m10s
+
+lironh@lironh-Virtual-Machine:~/work/filereader-operator$ kubectl logs -n filereader-operator-system  -l control-plane=controller-manager --tail 500
+…
+2025-10-23T06:37:35Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "6d6e0f76-948b-497c-a7fb-55ef79ed0102", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:37:35Z    INFO    FileReader is being deleted, cleaning up resources      {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "6d6e0f76-948b-497c-a7fb-55ef79ed0102", "FileReader": "test-filereader"}
+2025-10-23T06:37:35Z    INFO    Cleanup complete, finalizer removed     {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "6d6e0f76-948b-497c-a7fb-55ef79ed0102", "FileReader": "test-filereader"}
+2025-10-23T06:37:35Z    INFO    Reconciling FileReader  {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "761bbd94-d64f-461a-8641-ce32305c716a", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+2025-10-23T06:37:35Z    INFO    FileReader resource not found. Ignoring since object must be deleted.   {"controller": "filereader", "controllerGroup": "file.example.com", "controllerKind": "FileReader", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}, "namespace": "filereader-operator-system", "name": "test-filereader", "reconcileID": "761bbd94-d64f-461a-8641-ce32305c716a", "FileReader": {"name":"test-filereader","namespace":"filereader-operator-system"}}
+
+
+
